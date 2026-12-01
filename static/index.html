@@ -5,116 +5,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08050f">
-<meta name="description" content="FX Sentinel AI Personal H1 and M15 scanner">
+<meta name="description" content="FX Sentinel AI SMC Scalping Scanner">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-<title>FX Sentinel AI Personal</title>
-
+<title>FX Sentinel AI Scalper</title>
 <style>
-:root{
---bg:#08050f;
---panel:#160d22;
---purple:#a42bff;
---gold:#f4c64e;
---muted:#b7a9c8;
---line:#382052;
---green:#27e58b;
---red:#ff536b;
-}
+:root{--bg:#08050f;--panel:#130d20;--purple:#a42bff;--gold:#f4c64e;--muted:#b7a9c8;--line:#382052;--green:#27e58b;--red:#ff536b}
 *{box-sizing:border-box}
-body{
-margin:0;
-background:radial-gradient(ellipse at top,#251039,#08050f 55%);
-color:#fff;
-font-family:system-ui,Arial,sans-serif;
-min-height:100vh;
-}
+body{margin:0;background:radial-gradient(ellipse at top,#1b0c2c 0,#08050f 48%);color:#fff;font-family:system-ui,sans-serif;min-height:100vh}
 .wrap{max-width:760px;margin:auto;padding:18px 15px 40px}
-.top{display:flex;align-items:center;gap:12px;margin:8px 0 22px}
-.logo{
-width:48px;height:48px;border:1px solid var(--gold);
-border-radius:15px;display:grid;place-items:center;
-color:var(--gold);font-size:25px;
-}
-.brand{font-weight:900;letter-spacing:1px}
-.sub,.muted{color:var(--muted);font-size:13px}
-.pill{
-margin-left:auto;border:1px solid #63338a;
-border-radius:20px;padding:7px 10px;
-font-size:10px;color:#e3c5ff;
-}
-h1{font-size:26px;margin:10px 0 5px}
-h2{font-size:16px;margin:0 0 13px}
-.card{
-background:linear-gradient(145deg,#1a1029,#0e0917);
-border:1px solid var(--line);
-border-radius:19px;padding:16px;margin:14px 0;
-box-shadow:0 12px 35px #0007;
-}
-.upload{
-display:block;border:1.5px dashed var(--purple);
-border-radius:15px;padding:18px 12px;
-text-align:center;background:#170c27;
-cursor:pointer;margin:10px 0;
-}
+.top{display:flex;align-items:center;gap:12px;margin:5px 0 20px}
+.logo{width:48px;height:48px;border:1px solid var(--gold);border-radius:15px;display:grid;place-items:center;color:var(--gold);font-size:25px}
+.brand{font-weight:900;letter-spacing:.8px}
+.sub,.muted{color:var(--muted);font-size:12px}
+.pill{margin-left:auto;border:1px solid #4a2864;border-radius:20px;padding:7px 10px;font-size:11px;color:#d9b6ff}
+h1{font-size:25px;margin:10px 0 4px}
+h2{font-size:16px;margin:0 0 12px}
+h3{font-size:14px;margin:17px 0 7px;color:var(--gold)}
+.card{background:linear-gradient(145deg,#1a1029,#0e0917);border:1px solid var(--line);border-radius:19px;padding:16px;margin:14px 0;box-shadow:0 12px 35px #0007}
+.upload{display:block;border:1.5px dashed var(--purple);border-radius:15px;padding:22px 14px;text-align:center;background:#170c27;cursor:pointer;margin:9px 0}
 .upload strong{display:block;margin:8px}
-.upload input{display:block;width:100%;margin-top:10px;color:#fff}
-.field{
-background:#0b0711;border:1px solid #40245a;
-color:white;border-radius:11px;padding:12px;
-width:100%;margin-top:7px;
-}
-label{font-size:12px;color:#d7c6e8}
-.btn{
-border:0;border-radius:13px;padding:14px 16px;
-font-weight:800;color:white;
-background:linear-gradient(100deg,#7d19e8,#bd36ff);
-width:100%;margin-top:12px;cursor:pointer;
-}
-.btn.gold{background:linear-gradient(100deg,#c58b18,#f5d15d);color:#180f04}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.preview{
-max-width:100%;max-height:230px;border-radius:12px;
-margin-top:10px;display:none;
-}
+.upload input{display:none}
+.field{background:#0b0711;border:1px solid #40245a;color:white;border-radius:11px;padding:12px;width:100%;margin-top:6px}
+.btn{border:0;border-radius:13px;padding:14px 16px;font-weight:800;color:white;background:linear-gradient(100deg,#7d19e8,#bd36ff);width:100%;margin-top:12px;cursor:pointer}
+.btn:disabled{opacity:.5}
+.preview{max-width:100%;max-height:240px;border-radius:12px;margin-top:10px;display:none}
 .result{display:none}
-.signal{font-size:30px;font-weight:950;letter-spacing:1px}
-.BUY{color:var(--green)}
-.SELL{color:var(--red)}
-.WAIT{color:var(--gold)}
+.signal{font-size:28px;font-weight:950;letter-spacing:1px}
+.BUY{color:var(--green)}.SELL{color:var(--red)}.WAIT{color:var(--gold)}
 .score{font-size:29px;color:var(--gold);font-weight:900}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.metric{
-background:#0b0711;border:1px solid #332044;
-border-radius:12px;padding:11px;min-width:0;
-}
+.metric{background:#0b0711;border:1px solid #332044;border-radius:12px;padding:11px}
 .metric small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}
 .metric b{font-size:13px;overflow-wrap:anywhere}
-.check{
-padding:11px;margin:7px 0;border:1px solid #332044;
-border-radius:10px;background:#0b0711;font-size:13px;
-}
-.PASS{color:var(--green)}
-.FAIL{color:var(--red)}
-.UNCLEAR{color:var(--gold)}
-.list{padding-left:18px;color:#e8def2;font-size:13px;line-height:1.6}
-.warning{
-font-size:11px;color:#cbbbd8;line-height:1.5;
-border-left:3px solid var(--gold);padding-left:10px;margin-top:15px;
-}
-.history-item{
-padding:11px;border-bottom:1px solid #332044;
-display:flex;justify-content:space-between;gap:10px;font-size:12px;
-}
+.list{padding-left:18px;color:#e8def2;font-size:13px;line-height:1.55}
+.warning{font-size:11px;color:#cbbbd8;line-height:1.45;border-left:3px solid var(--gold);padding-left:10px;margin-top:13px}
+.check{padding:10px;background:#0b0711;border:1px solid #332044;border-radius:11px;margin:7px 0;font-size:13px}
+.check b{display:block;margin-bottom:4px}
+.PASS{color:var(--green)}.FAIL{color:var(--red)}.UNCLEAR{color:var(--gold)}
 .footer{text-align:center;color:#8c7b9d;font-size:11px;padding:18px}
-.status{margin-top:12px;line-height:1.5}
-@media(max-width:380px){
-.grid{grid-template-columns:1fr}
-.pill{font-size:9px}
-}
+@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.wrap{padding-left:12px;padding-right:12px}}
 </style>
 </head>
-
 <body>
 <main class="wrap">
 
@@ -122,442 +54,338 @@ display:flex;justify-content:space-between;gap:10px;font-size:12px;
 <div class="logo">♛</div>
 <div>
 <div class="brand">FX SENTINEL AI</div>
-<div class="sub">H1 TREND + M15 SMC / ICT</div>
+<div class="sub">SMC SCALPING EDITION</div>
 </div>
-<div class="pill">PERSONAL EDITION</div>
+<div class="pill">PRIVATE EDITION</div>
 </header>
 
-<h1>Scan your setup.</h1>
-<div class="muted">
-Upload two MT4 screenshots of the SAME instrument.
-H1 identifies market direction. M15 checks the entry.
-</div>
+<h1>SMC Scalping Scanner</h1>
+<div class="muted">M15 market context + M5 entry confirmation.</div>
 
 <section class="card">
-
-<h2>01 / H1 Higher timeframe</h2>
-
-<label class="upload" for="h1Image">
-<div style="font-size:28px">▧</div>
-<strong id="h1Name">Choose H1 screenshot</strong>
-<span class="muted">MT4 H1 · JPG, PNG or WEBP · Max 12 MB</span>
-<input id="h1Image" type="file" accept="image/jpeg,image/png,image/webp">
-</label>
-
-<img id="h1Preview" class="preview" alt="H1 preview">
-
-<h2 style="margin-top:20px">02 / M15 Entry timeframe</h2>
-
+<h2>01 / M15 market context</h2>
 <label class="upload" for="m15Image">
 <div style="font-size:28px">▧</div>
-<strong id="m15Name">Choose M15 screenshot</strong>
-<span class="muted">Same instrument · MT4 M15 · Max 12 MB</span>
-<input id="m15Image" type="file" accept="image/jpeg,image/png,image/webp">
+<strong id="m15Text">Tap to upload M15 screenshot</strong>
+<span class="muted">PNG, JPG or WEBP · up to 12 MB</span>
+<input id="m15Image" type="file" accept="image/png,image/jpeg,image/webp">
 </label>
+<img id="m15Preview" class="preview" alt="M15 chart preview">
 
-<img id="m15Preview" class="preview" alt="M15 preview">
+<h2 style="margin-top:18px">02 / M5 scalping entry</h2>
+<label class="upload" for="m5Image">
+<div style="font-size:28px">▧</div>
+<strong id="m5Text">Tap to upload M5 screenshot</strong>
+<span class="muted">Use the same instrument as M15</span>
+<input id="m5Image" type="file" accept="image/png,image/jpeg,image/webp">
+</label>
+<img id="m5Preview" class="preview" alt="M5 chart preview">
 
-<div style="margin-top:14px">
-<label for="symbol">Instrument / Currency pair</label>
-<input id="symbol" class="field" placeholder="Example: EURUSD or XAUUSD">
-</div>
+<label for="symbol">Trading instrument</label>
+<input id="symbol" class="field" placeholder="e.g. XAUUSD, EURUSD, NAS100">
 
-<button id="scan" class="btn" disabled>
-✦ ANALYSE H1 + M15
-</button>
-
-<div id="status" class="muted status" aria-live="polite">
-Upload both charts to begin.
-</div>
-
+<button id="scan" class="btn" disabled>✦ SCAN SMC SCALPING SETUP</button>
+<div id="status" class="muted" style="margin-top:10px"></div>
 </section>
 
 <section id="result" class="card result">
+<div class="muted">03 / AI scalping analysis</div>
 
-<div class="muted">03 / AI MARKET ANALYSIS</div>
-
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:15px 0">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 14px">
 <div>
 <div id="direction" class="signal WAIT">WAIT</div>
-<div class="muted">Directional bias</div>
+<div class="muted">Signal direction</div>
 </div>
 <div style="text-align:right">
 <div id="confidence" class="score">--/100</div>
-<div class="muted">Evidence score</div>
+<div class="muted">Evidence score, not win probability</div>
 </div>
 </div>
 
 <div class="grid">
-
-<div class="metric"><small>PAIR MATCH</small><b id="pairMatch">—</b></div>
-<div class="metric"><small>H1 TREND</small><b id="h1Trend">—</b></div>
-<div class="metric"><small>M15 STRUCTURE</small><b id="m15Structure">—</b></div>
-<div class="metric"><small>LIQUIDITY</small><b id="liquidity">—</b></div>
-
 <div class="metric"><small>ENTRY ZONE</small><b id="entry">—</b></div>
 <div class="metric"><small>STOP LOSS</small><b id="sl">—</b></div>
 <div class="metric"><small>TAKE PROFIT</small><b id="tp">—</b></div>
 <div class="metric"><small>RISK / REWARD</small><b id="rr">—</b></div>
-
 </div>
 
-<h2 style="margin-top:20px">SMC / ICT assessment</h2>
-<p id="assessment" class="muted">—</p>
+<h3>Instrument check</h3>
+<p id="pairMatch" class="muted"></p>
 
-<h2>Setup confirmation checklist</h2>
+<h3>M15 market trend</h3>
+<p id="m15Trend" class="muted"></p>
+
+<h3>M15 market structure</h3>
+<p id="m15Structure" class="muted"></p>
+
+<h3>M5 entry structure</h3>
+<p id="m5Structure" class="muted"></p>
+
+<h3>Order Block (OB)</h3>
+<p id="ob" class="muted"></p>
+
+<h3>Fair Value Gap (FVG)</h3>
+<p id="fvg" class="muted"></p>
+
+<h3>Change of Character (CHOCH)</h3>
+<p id="choch" class="muted"></p>
+
+<h3>Break of Structure (BOS)</h3>
+<p id="bos" class="muted"></p>
+
+<h3>Supply and Demand</h3>
+<p id="supplyDemand" class="muted"></p>
+
+<h3>Liquidity sweep</h3>
+<p id="liquidity" class="muted"></p>
+
+<h3>Setup checklist</h3>
 <div id="checks"></div>
 
-<h2>Entry trigger</h2>
-<p id="trigger" class="muted">—</p>
+<h3>Entry trigger</h3>
+<p id="trigger" class="muted"></p>
 
-<h2>Key market levels</h2>
-<p id="levels" class="muted">—</p>
+<h3>Key levels</h3>
+<p id="levels" class="muted"></p>
 
-<h2>AI reasoning</h2>
+<h3>AI reasoning</h3>
 <ul id="reasoning" class="list"></ul>
 
-<h2>Trade invalidation</h2>
-<p id="invalid" class="muted">—</p>
+<h3>Invalidation</h3>
+<p id="invalid" class="muted"></p>
 
-<h2>Analysis limitations</h2>
+<h3>Limitations</h3>
 <ul id="limitations" class="list"></ul>
 
-<div id="disclaimer" class="warning">
-AI analysis can be wrong. Verify all levels and risk on MT4.
-</div>
-
-<button id="save" class="btn gold">SAVE TO MY HISTORY</button>
-
+<div class="warning" id="disclaimer"></div>
 </section>
 
 <section class="card">
-
-<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-<h2 style="margin:0">Scan history</h2>
-<button id="clear" style="background:#271438;border:1px solid #563273;color:white;border-radius:10px;padding:9px">
-Clear
-</button>
-</div>
-
-<div id="history" class="muted" style="margin-top:12px">
-No saved scans yet.
-</div>
-
+<h2>Scan history</h2>
+<div id="history" class="muted">No saved scans yet.</div>
+<button id="clear" class="btn" style="background:#271438">CLEAR HISTORY</button>
 </section>
 
 <div class="footer">
 FX SENTINEL AI · PERSONAL USE<br>
-AI analysis is fallible. Verify all trading decisions independently.
+AI analysis can be wrong. Verify all levels and risk independently.
 </div>
 
 </main>
 
 <script>
-const $ = id => document.getElementById(id);
+const $=id=>document.getElementById(id);
+let current=null;
+let m15File=null;
+let m5File=null;
 
-let h1File = null;
-let m15File = null;
-let current = null;
+function setupUpload(inputId,textId,previewId,which){
+  $(inputId).addEventListener("change",e=>{
+    const f=e.target.files[0];
+    if(!f)return;
 
-function updateButton(){
-$("scan").disabled = !(h1File && m15File);
+    if(!["image/png","image/jpeg","image/webp"].includes(f.type)){
+      $("status").textContent="Choose a PNG, JPG or WEBP image.";
+      return;
+    }
+
+    if(f.size>12*1024*1024){
+      $("status").textContent="Each image must be under 12 MB.";
+      return;
+    }
+
+    if(which==="m15")m15File=f;
+    else m5File=f;
+
+    $(textId).textContent=f.name;
+
+    const old=$(previewId).dataset.url;
+    if(old)URL.revokeObjectURL(old);
+
+    const url=URL.createObjectURL(f);
+    $(previewId).src=url;
+    $(previewId).dataset.url=url;
+    $(previewId).style.display="block";
+
+    $("scan").disabled=!(m15File&&m5File);
+    $("status").textContent="";
+  });
 }
 
-function setupUpload(inputId,nameId,previewId,which){
+setupUpload("m15Image","m15Text","m15Preview","m15");
+setupUpload("m5Image","m5Text","m5Preview","m5");
 
-$(inputId).addEventListener("change",event=>{
-
-const file = event.target.files[0];
-if(!file)return;
-
-if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
-alert("Please select a JPG, PNG or WEBP image.");
-event.target.value="";
-return;
-}
-
-if(file.size > 12*1024*1024){
-alert("Image must be 12 MB or smaller.");
-event.target.value="";
-return;
-}
-
-if(which==="h1")h1File=file;
-else m15File=file;
-
-$(nameId).textContent=file.name;
-
-$(previewId).src=URL.createObjectURL(file);
-$(previewId).style.display="block";
-
-updateButton();
-
-$("status").textContent =
-h1File && m15File
-? "Both screenshots ready. Confirm they show the same instrument."
-: "Upload the other timeframe screenshot.";
-
-});
-
-}
-
-setupUpload("h1Image","h1Name","h1Preview","h1");
-setupUpload("m15Image","m15Name","m15Preview","m15");
-
-function put(id,value){
-$(id).textContent =
-value===undefined || value===null || value===""
-? "Not identified"
-: String(value);
+function setText(id,value){
+  $(id).textContent=(value===undefined||value===null||value==="")
+    ?"Not identified":value;
 }
 
 function fillList(id,items){
-
-$(id).replaceChildren();
-
-if(!Array.isArray(items))return;
-
-items.forEach(item=>{
-
-const li=document.createElement("li");
-
-li.textContent =
-typeof item==="string"
-? item
-: JSON.stringify(item);
-
-$(id).appendChild(li);
-
-});
-
+  $(id).replaceChildren();
+  (Array.isArray(items)?items:[]).forEach(item=>{
+    const li=document.createElement("li");
+    li.textContent=typeof item==="string"?item:JSON.stringify(item);
+    $(id).append(li);
+  });
 }
 
-function render(data){
+$("scan").onclick=async()=>{
+  if(!m15File||!m5File)return;
 
-$("result").style.display="block";
+  $("scan").disabled=true;
+  $("status").textContent="Analysing M15 structure and M5 SMC setup…";
+  $("result").style.display="none";
 
-const direction =
-["BUY","SELL","WAIT"].includes(data.direction)
-? data.direction
-: "WAIT";
+  const fd=new FormData();
+  fd.append("m15_image",m15File);
+  fd.append("m5_image",m5File);
+  fd.append("symbol",$("symbol").value||"Unknown");
 
-put("direction",direction);
-$("direction").className="signal "+direction;
+  try{
+    const response=await fetch("/api/analyze",{
+      method:"POST",
+      body:fd
+    });
 
-put("confidence",String(data.confidence ?? 0)+"/100");
+    const data=await response.json();
 
-put("pairMatch",
-data.pair_match===true
-? "MATCH"
-: data.pair_match===false
-? "MISMATCH"
-: "UNCERTAIN"
-);
+    if(!response.ok)throw new Error(data.detail||"Analysis failed");
 
-put("h1Trend",data.h1_trend);
-put("m15Structure",data.m15_structure);
-put("liquidity",data.liquidity);
+    current=data;
+    render(data);
+    $("status").textContent="Scan complete. Verify the setup before trading.";
 
-put("entry",data.entry_zone);
-put("sl",data.stop_loss);
-put("tp",data.take_profit);
-put("rr",data.risk_reward);
+  }catch(error){
+    $("status").textContent=error.message;
+  }finally{
+    $("scan").disabled=!(m15File&&m5File);
+  }
+};
 
-put("assessment",data.smc_ict_assessment);
-put("trigger",data.entry_trigger);
-put("levels",data.key_levels);
-put("invalid",data.invalid_if);
+function render(d){
+  $("result").style.display="block";
 
-$("checks").replaceChildren();
+  setText("direction",d.direction);
+  $("direction").className="signal "+d.direction;
 
-(data.setup_checks || []).forEach(check=>{
+  setText("confidence",d.confidence+"/100");
+  setText("entry",d.entry_zone);
+  setText("sl",d.stop_loss);
+  setText("tp",d.take_profit);
+  setText("rr",d.risk_reward);
 
-const box=document.createElement("div");
-box.className="check";
+  if(d.pair_match===false){
+    setText("pairMatch","Different instruments detected. Signal blocked.");
+  }else if(d.pair_match==="uncertain"){
+    setText("pairMatch","Instrument labels unclear. Verify both charts show the same instrument.");
+  }else{
+    setText("pairMatch",
+      "M15: "+(d.symbol_detected_m15||"Unclear")+
+      " · M5: "+(d.symbol_detected_m5||"Unclear")
+    );
+  }
 
-const heading=document.createElement("b");
+  setText("m15Trend",d.m15_trend);
+  setText("m15Structure",d.m15_structure);
+  setText("m5Structure",d.m5_structure);
+  setText("ob",d.order_block);
+  setText("fvg",d.fair_value_gap);
+  setText("choch",d.choch);
+  setText("bos",d.bos);
+  setText("supplyDemand",d.supply_demand);
+  setText("liquidity",d.liquidity);
+  setText("trigger",d.entry_trigger);
+  setText("levels",d.key_levels);
+  setText("invalid",d.invalid_if);
+  setText("disclaimer",d.disclaimer);
 
-const status =
-["PASS","FAIL","UNCLEAR"].includes(
-String(check.status || "").toUpperCase()
-)
-? String(check.status).toUpperCase()
-: "UNCLEAR";
+  fillList("reasoning",d.reasoning);
+  fillList("limitations",d.limitations);
 
-heading.className=status;
-heading.textContent=status+" · "+(check.check || "Setup check");
+  $("checks").replaceChildren();
 
-const note=document.createElement("div");
-note.className="muted";
-note.textContent=check.note || "";
+  (Array.isArray(d.setup_checks)?d.setup_checks:[]).forEach(c=>{
+    const div=document.createElement("div");
+    div.className="check";
 
-box.append(heading,note);
-$("checks").append(box);
+    const b=document.createElement("b");
+    b.textContent=(c.name||"Check")+" — "+(c.status||"UNCLEAR");
+    b.className=c.status||"UNCLEAR";
 
-});
+    const p=document.createElement("div");
+    p.textContent=c.detail||"No detail supplied.";
 
-fillList("reasoning",data.reasoning);
-fillList("limitations",data.limitations);
+    div.append(b,p);
+    $("checks").append(div);
+  });
 
-if(data.disclaimer)put("disclaimer",data.disclaimer);
-
-current=data;
-
-$("result").scrollIntoView({
-behavior:"smooth",
-block:"start"
-});
-
+  saveHistory(d);
+  $("result").scrollIntoView({behavior:"smooth"});
 }
 
-$("scan").addEventListener("click",async()=>{
-
-if(!h1File || !m15File)return;
-
-$("scan").disabled=true;
-$("result").style.display="none";
-
-$("status").textContent =
-"Analysing H1 and M15 charts. Please wait...";
-
-const form=new FormData();
-
-form.append("h1_image",h1File);
-form.append("m15_image",m15File);
-
-form.append(
-"symbol",
-$("symbol").value.trim() || "Unknown"
-);
-
-try{
-
-const response=await fetch("/api/analyze",{
-method:"POST",
-body:form
-});
-
-const data=await response.json();
-
-if(!response.ok){
-throw new Error(data.detail || "Analysis failed.");
+function getHistory(){
+  try{
+    return JSON.parse(localStorage.getItem("fxsa_scalper_history")||"[]");
+  }catch{
+    return [];
+  }
 }
 
-if(!data || typeof data!=="object"){
-throw new Error("Invalid analysis response.");
-}
+function saveHistory(d){
+  const history=getHistory();
 
-render(data);
+  history.push({
+    symbol:$("symbol").value||"Unknown",
+    direction:d.direction,
+    confidence:d.confidence,
+    date:new Date().toLocaleString()
+  });
 
-$("status").textContent =
-"Analysis complete. Verify the results on MT4.";
+  localStorage.setItem(
+    "fxsa_scalper_history",
+    JSON.stringify(history.slice(-100))
+  );
 
-}catch(error){
-
-$("status").textContent =
-error.message || "Connection error. Please try again.";
-
-}finally{
-
-updateButton();
-
-}
-
-});
-
-function historyData(){
-
-try{
-return JSON.parse(
-localStorage.getItem("fxsa_history") || "[]"
-);
-}catch{
-return [];
-}
-
+  showHistory();
 }
 
 function showHistory(){
+  const history=getHistory();
+  $("history").replaceChildren();
 
-const items=historyData();
+  if(!history.length){
+    $("history").textContent="No saved scans yet.";
+    return;
+  }
 
-$("history").replaceChildren();
+  history.slice().reverse().forEach(item=>{
+    const div=document.createElement("div");
+    div.className="check";
 
-if(!items.length){
-$("history").textContent="No saved scans yet.";
-return;
+    const strong=document.createElement("b");
+    strong.textContent=item.direction+" · "+item.confidence+"/100";
+
+    const small=document.createElement("div");
+    small.className="muted";
+    small.textContent=item.symbol+" · "+item.date;
+
+    div.append(strong,small);
+    $("history").append(div);
+  });
 }
 
-items.slice().reverse().forEach(item=>{
-
-const row=document.createElement("div");
-row.className="history-item";
-
-const left=document.createElement("span");
-left.textContent=item.symbol+" · "+item.date;
-
-const right=document.createElement("b");
-right.textContent=item.direction+" · "+item.confidence+"/100";
-right.className=item.direction;
-
-row.append(left,right);
-$("history").append(row);
-
-});
-
-}
-
-$("save").addEventListener("click",()=>{
-
-if(!current)return;
-
-const items=historyData();
-
-items.push({
-
-symbol:
-$("symbol").value.trim() ||
-current.symbol_detected_h1 ||
-"Unknown",
-
-direction:current.direction,
-confidence:current.confidence,
-
-date:new Date().toLocaleString()
-
-});
-
-localStorage.setItem(
-"fxsa_history",
-JSON.stringify(items.slice(-100))
-);
-
-showHistory();
-
-$("save").textContent="SAVED ✓";
-
-});
-
-$("clear").addEventListener("click",()=>{
-
-if(confirm("Clear scan history on this device?")){
-
-localStorage.removeItem("fxsa_history");
-showHistory();
-
-}
-
-});
+$("clear").onclick=()=>{
+  if(confirm("Clear scan history on this device?")){
+    localStorage.removeItem("fxsa_scalper_history");
+    showHistory();
+  }
+};
 
 showHistory();
 
 if("serviceWorker" in navigator){
-
-navigator.serviceWorker.register("/static/sw.js")
-.catch(()=>{});
-
+  navigator.serviceWorker.register("/static/sw.js").catch(()=>{});
 }
-
 </script>
 </body>
 </html>
