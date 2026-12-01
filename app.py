@@ -16,7 +16,7 @@ load_dotenv()
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 
 app = FastAPI(title="FX Sentinel AI SMC Scalper")
