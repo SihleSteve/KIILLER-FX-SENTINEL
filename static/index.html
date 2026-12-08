@@ -1,540 +1,814 @@
 
-import os
-import json
-import re
-import asyncio
-from pathlib import Path
-from typing import Any
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080812">
+  <title>FX Sentinel AI - Liquidity Hunter</title>
 
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
-from google import genai
-from google.genai import types
-
-# ==========================================
-# FX SENTINEL AI - LIQUIDITY HUNTER
-# EARLY ENTRY EDITION
-# ==========================================
-
-BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
-
-API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
-
-MAX_IMAGE_SIZE = 12 * 1024 * 1024
-ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
-
-app = FastAPI(title="FX Sentinel AI Liquidity Hunter")
-
-client = genai.Client(api_key=API_KEY) if API_KEY else None
-
-if STATIC_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
-
-@app.get("/")
-async def home():
-    page = STATIC_DIR / "index.html"
-    if not page.exists():
-        raise HTTPException(status_code=404, detail="Frontend index.html missing")
-    return FileResponse(str(page))
-
-
-@app.get("/api/health")
-async def health():
-    return {
-        "status": "ok",
-        "ai_configured": bool(API_KEY),
-        "model": MODEL,
-        "strategy": "Liquidity Hunter - Early Entry",
-        "entry_mode": "Sweep + Displacement Confirmation",
-        "timeframes": ["M15", "M5"],
-        "sessions": "All day"
+  <style>
+    :root {
+      --bg: #080812;
+      --panel: #11111f;
+      --panel2: #171729;
+      --purple: #9b5cff;
+      --gold: #f3c969;
+      --text: #f4f1ff;
+      --muted: #9995b0;
+      --green: #27d69b;
+      --red: #ff5474;
+      --border: #292641;
     }
 
-
-async def read_chart(file: UploadFile):
-    if file.content_type not in ALLOWED_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail="Upload PNG, JPG or WEBP chart images."
-        )
-
-    data = await file.read()
-
-    if not data:
-        raise HTTPException(status_code=400, detail="Image is empty.")
-
-    if len(data) > MAX_IMAGE_SIZE:
-        raise HTTPException(
-            status_code=413,
-            detail="Each image must be 12 MB or smaller."
-        )
-
-    return data, file.content_type
-
-
-# ==========================================
-# LIQUIDITY HUNTER AI INSTRUCTIONS
-# ==========================================
-
-def build_prompt(symbol: str) -> str:
-    return f"""
-You are FX SENTINEL AI, an advanced multi-asset
-LIQUIDITY HUNTER scalping analyst.
-
-SELECTED INSTRUMENT: {symbol}
-
-CHARTS:
-IMAGE 1 = M15 market context.
-IMAGE 2 = M5 entry chart.
-
-PRIMARY STRATEGY:
-LIQUIDITY SWEEP + DISPLACEMENT + EARLY ENTRY.
-
-Your job is to actively identify valid BUY and SELL
-scalping opportunities, not to wait unnecessarily.
-
-IMPORTANT:
-Do not use CHOCH or BOS as mandatory conditions.
-Do not require a pullback or retest before every entry.
-Do not restrict analysis to London, New York or Asian sessions.
-Do not invent prices, candles, volume or indicator readings.
-Do not pretend to have live market data.
-
-A. M15 MARKET CONTEXT
-
-Identify:
-- Recent swing highs and lows.
-- Higher highs and higher lows.
-- Lower highs and lower lows.
-- Equal highs and equal lows.
-- Important support and resistance.
-- Nearby liquidity pools.
-- Supply and demand areas.
-- Whether price is trending or ranging.
-
-B. LIQUIDITY SWEEP
-
-Look for:
-- Price moving below a previous swing low.
-- Price moving above a previous swing high.
-- Equal-high or equal-low liquidity being taken.
-- A false breakout followed by rejection.
-- A candle closing back inside the previous range.
-
-A wick alone is NOT sufficient confirmation.
-
-C. DISPLACEMENT
-
-Look for:
-- Strong bullish or bearish candle bodies.
-- Strong closes away from the swept level.
-- Momentum expansion.
-- Consecutive directional candles.
-- Rejection of the opposite direction.
-
-Compare candle size with nearby candles where visible.
-
-D. EARLY ENTRY RULES
-
-BUY SETUP:
-1. Price takes sell-side liquidity below a relevant low.
-2. Price rejects the lower level.
-3. A completed M5 candle closes back above the swept level
-   or shows clear bullish displacement away from it.
-4. There is room toward a realistic upside target.
-5. Enter after the confirmation candle closes.
-6. Do NOT wait for a full demand-zone retest.
-
-SELL SETUP:
-1. Price takes buy-side liquidity above a relevant high.
-2. Price rejects the upper level.
-3. A completed M5 candle closes back below the swept level
-   or shows clear bearish displacement away from it.
-4. There is room toward a realistic downside target.
-5. Enter after the confirmation candle closes.
-6. Do NOT wait for a full supply-zone retest.
-
-E. CONTINUATION OPPORTUNITIES
-
-Do not only look for reversals.
-
-A continuation setup may qualify when:
-- M15 direction is clear.
-- M5 shows a pullback toward a visible level.
-- Price rejects that level.
-- A strong candle resumes the directional move.
-- There is enough space to the next liquidity target.
-
-F. ENTRY DECISION
-
-Use exactly one direction:
-BUY, SELL or WAIT.
-
-Prefer an early confirmed entry over a late retest entry.
-
-A BUY or SELL is allowed when the chart shows a defensible
-completed-candle trigger.
-
-Do not require every condition to be present.
-
-Use WAIT only when:
-- No reliable trigger is visible.
-- Price is moving without a defensible entry.
-- Evidence conflicts materially.
-- Instrument identity is mismatched.
-- Stop loss or target cannot be reasonably identified.
-
-Do not force signals just to increase signal count.
-
-G. STOP LOSS AND TARGET
-
-For BUY:
-- Stop below the sweep extreme or logical invalidation level.
-
-For SELL:
-- Stop above the sweep extreme or logical invalidation level.
-
-Target the next opposing liquidity pool, swing high/low,
-support or resistance.
-
-Aim for approximately 1.5R or better where the chart allows.
-A scalp target of 20 pips or equivalent is a preference,
-NOT a forced target.
-
-Do not assume all instruments use the same pip size.
-Do not invent exact prices.
-If a level is unreadable, say Unavailable.
-
-H. CONFIDENCE
-
-Give an evidence score from 0 to 100.
-This is NOT the probability of winning.
-
-Base it on:
-- Liquidity evidence.
-- Rejection quality.
-- Displacement strength.
-- M15 context.
-- M5 confirmation.
-- Available target space.
-- Stop-loss clarity.
-
-Do not inflate scores.
-
-I. INSTRUMENT VALIDATION
-
-Check that both charts show the selected instrument.
-If they clearly show different instruments:
-direction = WAIT
-pair_match = false
-all trade levels = Unavailable.
-
-If instrument labels are unreadable, report uncertain.
-Do not invent the instrument.
-
-Return ONLY valid JSON with this structure:
-
-{{
-  "direction": "WAIT",
-  "confidence": 0,
-  "pair_match": "uncertain",
-  "symbol_detected_m15": "Unknown",
-  "symbol_detected_m5": "Unknown",
-  "setup_type": "NONE",
-  "entry_mode": "EARLY_CONFIRMATION",
-  "entry_timing": "Not triggered",
-  "m15_trend": "Analysis",
-  "m15_structure": "Analysis",
-  "m5_structure": "Analysis",
-  "high_low_levels": "Analysis",
-  "previous_day_levels": "Not visible",
-  "session_levels": "Not visible",
-  "liquidity_sweep": "Analysis",
-  "candle_confirmation": "Analysis",
-  "displacement": "Analysis",
-  "breaker_supply_demand": "Analysis",
-  "breakout_retest": "Analysis",
-  "support_resistance": "Analysis",
-  "entry_zone": "Unavailable",
-  "stop_loss": "Unavailable",
-  "take_profit": "Unavailable",
-  "risk_reward": "Unavailable",
-  "entry_trigger": "Explanation",
-  "key_levels": "Analysis",
-  "setup_checks": [
-    {{
-      "name": "Liquidity sweep",
-      "status": "UNCLEAR",
-      "detail": "Explanation"
-    }}
-  ],
-  "reasoning": ["Explanation"],
-  "invalid_if": "Invalidation conditions",
-  "limitations": ["Chart limitations"],
-  "disclaimer": "AI analysis is not financial advice. Verify all levels."
-}}
-
-JSON RULES:
-- direction: BUY, SELL or WAIT.
-- confidence: integer 0-100.
-- pair_match: true, false or "uncertain".
-- setup_type: LIQUIDITY_REVERSAL, BREAKOUT_RETEST,
-  CONTINUATION or NONE.
-- setup_checks: list of name, status and detail objects.
-- status: PASS, FAIL or UNCLEAR.
-- reasoning and limitations: lists of strings.
-- Never return invented prices.
-- Never return actionable trade levels for WAIT.
-- Do not claim a candle has closed if the screenshot
-  does not establish that fact.
-"""
-
-
-# ==========================================
-# RESPONSE VALIDATION
-# ==========================================
-
-def extract_json(raw: str) -> dict:
-    if not raw:
-        raise ValueError("Gemini returned an empty response.")
-
-    cleaned = raw.strip()
-    cleaned = re.sub(
-        r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE
-    )
-    cleaned = re.sub(r"\s*```$", "", cleaned)
-
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-
-    if start < 0 or end <= start:
-        raise ValueError("No valid JSON object returned.")
-
-    result = json.loads(cleaned[start:end + 1])
-
-    if not isinstance(result, dict):
-        raise ValueError("Invalid AI response structure.")
-
-    return result
-
-
-def safe_text(value: Any, default="Not clearly identified"):
-    if value is None or value == "":
-        return default
-    if isinstance(value, (dict, list)):
-        return json.dumps(value, ensure_ascii=False)
-    return str(value)[:2000]
-
-
-def clean_result(data: dict, symbol: str) -> dict:
-
-    direction = str(data.get("direction", "WAIT")).upper()
-
-    if direction not in {"BUY", "SELL", "WAIT"}:
-        direction = "WAIT"
-
-    try:
-        confidence = int(data.get("confidence", 0))
-    except (ValueError, TypeError):
-        confidence = 0
-
-    confidence = max(0, min(100, confidence))
-
-    pair_match = data.get("pair_match", "uncertain")
-    if pair_match not in (True, False, "uncertain"):
-        pair_match = "uncertain"
-
-    setup_type = str(data.get("setup_type", "NONE")).upper()
-
-    allowed_setups = {
-        "LIQUIDITY_REVERSAL",
-        "BREAKOUT_RETEST",
-        "CONTINUATION",
-        "NONE"
+    * {
+      box-sizing: border-box;
     }
 
-    if setup_type not in allowed_setups:
-        setup_type = "NONE"
-
-    if pair_match is False:
-        direction = "WAIT"
-        confidence = min(confidence, 25)
-        setup_type = "NONE"
-
-    result = {
-        "direction": direction,
-        "confidence": confidence,
-        "pair_match": pair_match,
-        "symbol_selected": symbol,
-        "symbol_detected_m15": safe_text(
-            data.get("symbol_detected_m15")
-        ),
-        "symbol_detected_m5": safe_text(
-            data.get("symbol_detected_m5")
-        ),
-        "setup_type": setup_type,
-        "entry_mode": safe_text(
-            data.get("entry_mode"), "EARLY_CONFIRMATION"
-        ),
-        "entry_timing": safe_text(data.get("entry_timing")),
-        "m15_trend": safe_text(data.get("m15_trend")),
-        "m15_structure": safe_text(data.get("m15_structure")),
-        "m5_structure": safe_text(data.get("m5_structure")),
-        "high_low_levels": safe_text(data.get("high_low_levels")),
-        "previous_day_levels": safe_text(data.get("previous_day_levels")),
-        "session_levels": safe_text(data.get("session_levels")),
-        "liquidity_sweep": safe_text(data.get("liquidity_sweep")),
-        "candle_confirmation": safe_text(
-            data.get("candle_confirmation")
-        ),
-        "displacement": safe_text(data.get("displacement")),
-        "breaker_supply_demand": safe_text(
-            data.get("breaker_supply_demand")
-        ),
-        "breakout_retest": safe_text(data.get("breakout_retest")),
-        "support_resistance": safe_text(data.get("support_resistance")),
-        "entry_zone": safe_text(data.get("entry_zone"), "Unavailable"),
-        "stop_loss": safe_text(data.get("stop_loss"), "Unavailable"),
-        "take_profit": safe_text(data.get("take_profit"), "Unavailable"),
-        "risk_reward": safe_text(data.get("risk_reward"), "Unavailable"),
-        "entry_trigger": safe_text(data.get("entry_trigger")),
-        "key_levels": safe_text(data.get("key_levels")),
-        "invalid_if": safe_text(data.get("invalid_if")),
-        "disclaimer": safe_text(
-            data.get("disclaimer"),
-            "AI analysis is not financial advice. Verify all levels."
-        ),
-        "setup_checks": [],
-        "reasoning": [],
-        "limitations": []
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at top, #21123b 0%, var(--bg) 48%);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+      min-height: 100vh;
     }
 
-    for item in data.get("setup_checks", [])[:8]:
-        if not isinstance(item, dict):
-            continue
-
-        status = str(item.get("status", "UNCLEAR")).upper()
-        if status not in {"PASS", "FAIL", "UNCLEAR"}:
-            status = "UNCLEAR"
-
-        result["setup_checks"].append({
-            "name": safe_text(item.get("name"), "Setup check"),
-            "status": status,
-            "detail": safe_text(item.get("detail"))
-        })
-
-    for field in ("reasoning", "limitations"):
-        value = data.get(field, [])
-        if isinstance(value, list):
-            result[field] = [safe_text(x) for x in value[:8]]
-        elif isinstance(value, str):
-            result[field] = [value[:1000]]
-
-    if direction == "WAIT":
-        result["entry_zone"] = "Unavailable"
-        result["stop_loss"] = "Unavailable"
-        result["take_profit"] = "Unavailable"
-        result["risk_reward"] = "Unavailable"
-
-    return result
-
-
-# ==========================================
-# MAIN SCANNER
-# ==========================================
-
-@app.post("/api/analyze")
-async def analyze(
-    m15_image: UploadFile = File(...),
-    m5_image: UploadFile = File(...),
-    symbol: str = Form("Unknown")
-):
-
-    if client is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Gemini is not configured. Check GEMINI_API_KEY in Render."
-        )
-
-    m15_data, m15_type = await read_chart(m15_image)
-    m5_data, m5_type = await read_chart(m5_image)
-
-    selected_symbol = (symbol or "Unknown").strip()[:40]
-
-    prompt = build_prompt(selected_symbol)
-
-    try:
-        def run_gemini():
-            return client.models.generate_content(
-                model=MODEL,
-                contents=[
-                    prompt,
-                    types.Part.from_bytes(
-                        data=m15_data,
-                        mime_type=m15_type
-                    ),
-                    types.Part.from_bytes(
-                        data=m5_data,
-                        mime_type=m5_type
-                    )
-                ],
-                config=types.GenerateContentConfig(
-                    temperature=0.2,
-                    response_mime_type="application/json"
-                )
-            )
-
-        response = await asyncio.to_thread(run_gemini)
-
-        raw = response.text or ""
-        parsed = extract_json(raw)
-        result = clean_result(parsed, selected_symbol)
-
-        result["timeframes_selected"] = ["M15", "M5"]
-
-        return result
-
-    except HTTPException:
-        raise
-
-    except Exception as error:
-        print("LIQUIDITY HUNTER ERROR:", repr(error))
-        raise HTTPException(
-            status_code=502,
-            detail="Gemini analysis failed. Check Render logs and model settings, then try again."
-        )
-
-
-# ==========================================
-# RISK PREVIEW - NO LIVE ORDERS
-# ==========================================
-
-@app.post("/api/risk/preview")
-async def risk_preview(
-    equity: float = Form(...),
-    risk_percent: float = Form(0.75)
-):
-    if equity <= 0:
-        raise HTTPException(
-            status_code=400,
-            detail="Equity must be greater than zero."
-        )
-
-    if risk_percent <= 0 or risk_percent > 5:
-        raise HTTPException(
-            status_code=400,
-            detail="Risk must be above 0 and no more than 5%."
-        )
-
-    risk_amount = equity * risk_percent / 100
-
-    return {
-        "equity": round(equity, 2),
-        "risk_percent": risk_percent,
-        "maximum_planned_loss": round(risk_amount, 2),
-        "note": "Risk preview only. No orders are placed."
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 18px;
     }
+
+    header {
+      text-align: center;
+      padding: 24px 10px;
+    }
+
+    .logo {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--gold);
+    }
+
+    .subtitle {
+      color: var(--purple);
+      font-size: 12px;
+      letter-spacing: 3px;
+      margin-top: 8px;
+    }
+
+    .private {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 6px 12px;
+      border: 1px solid var(--purple);
+      border-radius: 20px;
+      color: var(--purple);
+      font-size: 10px;
+      letter-spacing: 2px;
+    }
+
+    .card {
+      background: linear-gradient(145deg, #151527, #0e0e1b);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 30px #0005;
+    }
+
+    h2 {
+      font-size: 16px;
+      margin: 0 0 15px;
+      color: var(--gold);
+    }
+
+    h3 {
+      font-size: 13px;
+      color: var(--purple);
+      margin: 0 0 8px;
+    }
+
+    p {
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 13px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      background: #090916;
+      color: white;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 15px;
+      outline: none;
+      margin-bottom: 15px;
+    }
+
+    input:focus {
+      border-color: var(--purple);
+    }
+
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .upload-box {
+      background: #090916;
+      border: 1px dashed #7751b2;
+      border-radius: 12px;
+      padding: 14px;
+      min-width: 0;
+    }
+
+    .upload-box input {
+      width: 100%;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .preview {
+      width: 100%;
+      display: none;
+      margin-top: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 15px;
+      width: 100%;
+      background: linear-gradient(90deg, #783be8, #a45bff);
+      color: white;
+      font-weight: 900;
+      font-size: 14px;
+      letter-spacing: 1px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .secondary {
+      background: #25213a;
+      border: 1px solid var(--border);
+      color: var(--gold);
+    }
+
+    .status {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin: 15px 0;
+      min-height: 18px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .signal {
+      text-align: center;
+      padding: 20px;
+      border-radius: 14px;
+      background: #090916;
+      border: 1px solid var(--border);
+      margin-bottom: 15px;
+    }
+
+    .signal-name {
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 2px;
+    }
+
+    .buy {
+      color: var(--green);
+    }
+
+    .sell {
+      color: var(--red);
+    }
+
+    .wait {
+      color: var(--gold);
+    }
+
+    .confidence {
+      font-size: 25px;
+      font-weight: bold;
+      color: var(--gold);
+      margin-top: 8px;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .result-item {
+      background: #090916;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      min-width: 0;
+    }
+
+    .result-item small {
+      color: var(--muted);
+      display: block;
+      font-size: 10px;
+      margin-bottom: 7px;
+      text-transform: uppercase;
+    }
+
+    .result-item strong {
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .section-result {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 0;
+    }
+
+    .section-result:last-child {
+      border-bottom: none;
+    }
+
+    .section-result p {
+      margin: 5px 0 0;
+      overflow-wrap: anywhere;
+    }
+
+    .check {
+      background: #090916;
+      border-radius: 9px;
+      padding: 12px;
+      margin: 8px 0;
+      border: 1px solid var(--border);
+    }
+
+    .check strong {
+      font-size: 12px;
+    }
+
+    .check p {
+      margin-bottom: 0;
+    }
+
+    .pass {
+      color: var(--green);
+    }
+
+    .fail {
+      color: var(--red);
+    }
+
+    .unclear {
+      color: var(--gold);
+    }
+
+    .history-item {
+      padding: 12px;
+      background: #090916;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      margin-bottom: 9px;
+      font-size: 12px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 20px 5px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.7;
+    }
+
+    @media(max-width: 520px) {
+      .container {
+        padding: 12px;
+      }
+
+      .upload-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .logo {
+        font-size: 23px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo">FX SENTINEL AI</div>
+    <div class="subtitle">LIQUIDITY HUNTER · EARLY ENTRY</div>
+    <div class="private">PRIVATE EDITION</div>
+  </header>
+
+  <div class="card">
+    <h2>Liquidity Hunter Scalping Scanner</h2>
+    <p>
+      M15 market context + M5 entry confirmation.
+      Detect liquidity sweeps, displacement, rejection
+      and early scalping opportunities throughout the day.
+    </p>
+
+    <label for="symbol">Trading instrument</label>
+    <input
+      type="text"
+      id="symbol"
+      placeholder="Example: XAUUSD, GBPUSD, NAS100"
+      value="XAUUSD"
+    >
+
+    <div class="upload-grid">
+
+      <div class="upload-box">
+        <h3>M15 MARKET CONTEXT</h3>
+        <p>Upload your 15-minute chart.</p>
+        <input
+          type="file"
+          id="m15"
+          accept="image/png,image/jpeg,image/webp"
+        >
+        <img id="preview15" class="preview" alt="M15 chart preview">
+      </div>
+
+      <div class="upload-box">
+        <h3>M5 ENTRY CHART</h3>
+        <p>Upload your 5-minute chart.</p>
+        <input
+          type="file"
+          id="m5"
+          accept="image/png,image/jpeg,image/webp"
+        >
+        <img id="preview5" class="preview" alt="M5 chart preview">
+      </div>
+
+    </div>
+
+    <button id="scanBtn" onclick="scanMarket()">
+      SCAN LIQUIDITY HUNTER SETUP
+    </button>
+
+    <div id="status" class="status">
+      Scanner ready. Upload both chart screenshots.
+    </div>
+  </div>
+
+  <div id="results" class="hidden">
+
+    <div class="card">
+      <h2>AI Trading Signal</h2>
+
+      <div class="signal">
+        <div id="direction" class="signal-name wait">WAIT</div>
+        <div id="confidence" class="confidence">0/100</div>
+        <p>Evidence score · Not probability of winning</p>
+        <p id="setupType">Setup: NONE</p>
+        <p id="entryTiming">Entry timing: Not triggered</p>
+      </div>
+
+      <div class="result-grid">
+        <div class="result-item">
+          <small>Instrument selected</small>
+          <strong id="selectedSymbol">-</strong>
+        </div>
+        <div class="result-item">
+          <small>Instrument match</small>
+          <strong id="pairMatch">-</strong>
+        </div>
+        <div class="result-item">
+          <small>Entry zone</small>
+          <strong id="entry">Unavailable</strong>
+        </div>
+        <div class="result-item">
+          <small>Stop loss</small>
+          <strong id="sl">Unavailable</strong>
+        </div>
+        <div class="result-item">
+          <small>Take profit</small>
+          <strong id="tp">Unavailable</strong>
+        </div>
+        <div class="result-item">
+          <small>Risk / Reward</small>
+          <strong id="rr">Unavailable</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Market Structure Analysis</h2>
+
+      <div class="section-result">
+        <h3>M15 Trend</h3>
+        <p id="m15Trend"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>M15 Structure</h3>
+        <p id="m15Structure"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>M5 Structure</h3>
+        <p id="m5Structure"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>Highs and Lows</h3>
+        <p id="highLow"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>Liquidity Sweep</h3>
+        <p id="liquidity"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>Candle Confirmation</h3>
+        <p id="candle"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>Displacement</h3>
+        <p id="displacement"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>Breaker / Supply / Demand</h3>
+        <p id="breaker"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>Support and Resistance</h3>
+        <p id="supportResistance"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>Previous Day Levels</h3>
+        <p id="previousDay"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>Session Levels</h3>
+        <p id="sessionLevels"></p>
+      </div>
+
+      <div class="section-result">
+        <h3>Breakout / Retest</h3>
+        <p id="breakout"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Entry Trigger</h2>
+      <p id="entryTrigger"></p>
+
+      <h3>Key Levels</h3>
+      <p id="keyLevels"></p>
+
+      <h3>Invalidation</h3>
+      <p id="invalidIf"></p>
+    </div>
+
+    <div class="card">
+      <h2>Setup Confirmation Checklist</h2>
+      <div id="checks"></div>
+    </div>
+
+    <div class="card">
+      <h2>AI Reasoning</h2>
+      <div id="reasoning"></div>
+    </div>
+
+    <div class="card">
+      <h2>Chart Limitations</h2>
+      <div id="limitations"></div>
+    </div>
+
+    <div class="card">
+      <h2>Instrument Detection</h2>
+      <p>M15: <strong id="detected15">Unknown</strong></p>
+      <p>M5: <strong id="detected5">Unknown</strong></p>
+    </div>
+
+    <div class="card">
+      <p id="disclaimer">
+        AI analysis is not financial advice. Verify all levels.
+      </p>
+    </div>
+
+  </div>
+
+  <div class="card">
+    <h2>Scan History</h2>
+    <div id="history">
+      <p>No scans saved yet.</p>
+    </div>
+    <button class="secondary" onclick="clearHistory()">
+      CLEAR HISTORY
+    </button>
+  </div>
+
+  <footer>
+    FX SENTINEL AI · LIQUIDITY HUNTER<br>
+    M15 CONTEXT · M5 ENTRY CONFIRMATION<br>
+    AI analysis only. No live market feed or automatic trade execution.
+  </footer>
+
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  function showPreview(inputId, imageId) {
+    const file = $(inputId).files[0];
+    const image = $(imageId);
+
+    if (!file) {
+      image.style.display = "none";
+      image.removeAttribute("src");
+      return;
+    }
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      alert("Please upload PNG, JPG or WEBP images.");
+      $(inputId).value = "";
+      image.style.display = "none";
+      return;
+    }
+
+    if (file.size > 12 * 1024 * 1024) {
+      alert("Each chart image must be 12 MB or smaller.");
+      $(inputId).value = "";
+      image.style.display = "none";
+      return;
+    }
+
+    image.src = URL.createObjectURL(file);
+    image.style.display = "block";
+  }
+
+  $("m15").addEventListener("change", () => {
+    showPreview("m15", "preview15");
+  });
+
+  $("m5").addEventListener("change", () => {
+    showPreview("m5", "preview5");
+  });
+
+  function setText(id, value, fallback = "Not clearly identified") {
+    $(id).textContent =
+      value === null || value === undefined || value === ""
+        ? fallback
+        : String(value);
+  }
+
+  function renderList(id, items) {
+    const container = $(id);
+    container.replaceChildren();
+
+    if (!Array.isArray(items) || items.length === 0) {
+      const p = document.createElement("p");
+      p.textContent = "No additional details returned.";
+      container.appendChild(p);
+      return;
+    }
+
+    items.forEach(item => {
+      const p = document.createElement("p");
+      p.textContent = "• " + String(item);
+      container.appendChild(p);
+    });
+  }
+
+  function renderChecks(items) {
+    const container = $("checks");
+    container.replaceChildren();
+
+    if (!Array.isArray(items) || items.length === 0) {
+      container.textContent = "No checklist returned.";
+      return;
+    }
+
+    items.forEach(item => {
+      const box = document.createElement("div");
+      box.className = "check";
+
+      const status = String(item.status || "UNCLEAR").toUpperCase();
+      const heading = document.createElement("strong");
+      heading.className =
+        status === "PASS" ? "pass" :
+        status === "FAIL" ? "fail" : "unclear";
+
+      heading.textContent =
+        String(item.name || "Setup check") + " — " + status;
+
+      const detail = document.createElement("p");
+      detail.textContent = String(item.detail || "");
+
+      box.append(heading, detail);
+      container.appendChild(box);
+    });
+  }
+
+  function render(data) {
+    const direction = String(data.direction || "WAIT").toUpperCase();
+
+    $("direction").textContent = direction;
+    $("direction").className =
+      "signal-name " +
+      (direction === "BUY" ? "buy" :
+       direction === "SELL" ? "sell" : "wait");
+
+    setText("confidence", `${data.confidence ?? 0}/100`);
+    setText("setupType", "Setup: " + (data.setup_type || "NONE"));
+    setText("entryTiming", "Entry timing: " + (data.entry_timing || "Not triggered"));
+
+    setText("selectedSymbol", data.symbol_selected);
+    setText("pairMatch", data.pair_match);
+    setText("entry", data.entry_zone, "Unavailable");
+    setText("sl", data.stop_loss, "Unavailable");
+    setText("tp", data.take_profit, "Unavailable");
+    setText("rr", data.risk_reward, "Unavailable");
+
+    setText("m15Trend", data.m15_trend);
+    setText("m15Structure", data.m15_structure);
+    setText("m5Structure", data.m5_structure);
+    setText("highLow", data.high_low_levels);
+    setText("liquidity", data.liquidity_sweep);
+    setText("candle", data.candle_confirmation);
+    setText("displacement", data.displacement);
+    setText("breaker", data.breaker_supply_demand);
+    setText("supportResistance", data.support_resistance);
+    setText("previousDay", data.previous_day_levels);
+    setText("sessionLevels", data.session_levels);
+    setText("breakout", data.breakout_retest);
+
+    setText("entryTrigger", data.entry_trigger);
+    setText("keyLevels", data.key_levels);
+    setText("invalidIf", data.invalid_if);
+
+    setText("detected15", data.symbol_detected_m15);
+    setText("detected5", data.symbol_detected_m5);
+    setText("disclaimer", data.disclaimer);
+
+    renderChecks(data.setup_checks);
+    renderList("reasoning", data.reasoning);
+    renderList("limitations", data.limitations);
+
+    $("results").classList.remove("hidden");
+    saveHistory(data);
+    $("results").scrollIntoView({ behavior: "smooth" });
+  }
+
+  async function scanMarket() {
+    const m15 = $("m15").files[0];
+    const m5 = $("m5").files[0];
+    const symbol = $("symbol").value.trim();
+
+    if (!m15 || !m5) {
+      alert("Upload both M15 and M5 chart screenshots.");
+      return;
+    }
+
+    if (!symbol) {
+      alert("Enter the trading instrument.");
+      return;
+    }
+
+    const button = $("scanBtn");
+    button.disabled = true;
+    button.textContent = "ANALYZING CHARTS...";
+
+    $("status").textContent =
+      "Liquidity Hunter is checking market structure, highs, lows and displacement.";
+
+    const form = new FormData();
+    form.append("m15_image", m15);
+    form.append("m5_image", m5);
+    form.append("symbol", symbol);
+
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        body: form
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Analysis failed.");
+      }
+
+      render(data);
+      $("status").textContent = "Analysis completed successfully.";
+
+    } catch (error) {
+      $("status").textContent = "Scanner error: " + error.message;
+      alert("Scanner error: " + error.message);
+
+    } finally {
+      button.disabled = false;
+      button.textContent = "SCAN LIQUIDITY HUNTER SETUP";
+    }
+  }
+
+  function saveHistory(data) {
+    try {
+      const history = JSON.parse(
+        localStorage.getItem("fxSentinelHistory") || "[]"
+      );
+
+      history.unshift({
+        direction: data.direction || "WAIT",
+        confidence: data.confidence || 0,
+        symbol: data.symbol_selected || "Unknown",
+        setup: data.setup_type || "NONE",
+        time: new Date().toLocaleString()
+      });
+
+      localStorage.setItem(
+        "fxSentinelHistory",
+        JSON.stringify(history.slice(0, 30))
+      );
+
+      displayHistory();
+    } catch (error) {
+      console.warn("History could not be saved:", error);
+    }
+  }
+
+  function displayHistory() {
+    const container = $("history");
+    container.replaceChildren();
+
+    try {
+      const history = JSON.parse(
+        localStorage.getItem("fxSentinelHistory") || "[]"
+      );
+
+      if (!history.length) {
+        container.textContent = "No scans saved yet.";
+        return;
+      }
+
+      history.forEach(item => {
+        const box = document.createElement("div");
+        box.className = "history-item";
+
+        const title = document.createElement("strong");
+        title.textContent =
+          `${item.direction} · ${item.confidence}/100 · ${item.symbol}`;
+
+        const details = document.createElement("p");
+        details.textContent =
+          `${item.setup} · ${item.time}`;
+
+        box.append(title, details);
+        container.appendChild(box);
+      });
+
+    } catch (error) {
+      container.textContent = "History is unavailable.";
+    }
+  }
+
+  function clearHistory() {
+    if (confirm("Clear all scan history?")) {
+      localStorage.removeItem("fxSentinelHistory");
+      displayHistory();
+    }
+  }
+
+  displayHistory();
+</script>
+
+</body>
+</html>
