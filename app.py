@@ -1,363 +1,67 @@
 
 import os
 import json
-import base64
 import re
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from dotenv import load_dotenv
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Body
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from google import genai
 from google.genai import types
 
+load_dotenv()
 
-# --------------------------------------------------
-# FX SENTINEL AI - HIGHS & LOWS SCANNER
-# --------------------------------------------------
-
-BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
-
-app = FastAPI(title="FX Sentinel AI Highs and Lows Scanner")
-
-if STATIC_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
+ROOT = Path(__file__).resolve().parent
+STATIC = ROOT / "static"
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
+app = FastAPI(title="FX Sentinel AI SMC Scalper")
 client = genai.Client(api_key=API_KEY) if API_KEY else None
 
-MAX_IMAGE_SIZE = 12 * 1024 * 1024
-ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
+if STATIC.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 
 
 @app.get("/")
 async def home():
-    index_file = STATIC_DIR / "index.html"
-    if not index_file.exists():
-        raise HTTPException(status_code=404, detail="Frontend index.html not found")
-    return FileResponse(str(index_file))
+    page = STATIC / "index.html"
+    if not page.exists():
+        raise HTTPException(status_code=500, detail="static/index.html is missing")
+    return FileResponse(page)
 
 
 @app.get("/api/health")
 async def health():
     return {
         "status": "ok",
-        "ai_configured": bool(API_KEY),
+        "ai_configured": client is not None,
         "model": MODEL,
-        "strategy": "Highs and Lows + Liquidity + Rejection + Retest"
+        "analysis_mode": "M15 context + M5 SMC scalping"
     }
 
 
-# --------------------------------------------------
-# IMAGE VALIDATION
-# --------------------------------------------------
-
-async def read_chart(file: UploadFile):
-    if file.content_type not in ALLOWED_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail="Upload a PNG, JPG or WEBP chart image."
-        )
-
-    data = await file.read()
-
-    if not data:
-        raise HTTPException(status_code=400, detail="Uploaded image is empty.")
-
-    if len(data) > MAX_IMAGE_SIZE:
-        raise HTTPException(
-            status_code=400,
-            detail="Each chart image must be smaller than 12 MB."
-        )
-
-    return data, file.content_type
-
-
-# --------------------------------------------------
-# AI PROMPT
-# --------------------------------------------------
-
-def build_prompt(symbol: str) -> str:
-    return f"""
-You are FX SENTINEL AI, a disciplined multi-asset scalping analyst.
-
-STRATEGY:
-HIGHS & LOWS + LIQUIDITY + REJECTION + BREAKOUT/RETEST.
-
-The user supplies:
-- M15 chart: market context and important levels.
-- M5 chart: entry confirmation.
-
-SELECTED INSTRUMENT: {symbol}
-
-IMPORTANT STRATEGY RULES:
-1. Do NOT use CHOCH or BOS.
-2. Do NOT use order blocks or fair value gaps.
-3. Do NOT mention these concepts in your analysis.
-4. Focus on price highs, lows, liquidity, candle rejection,
-   support, resistance, breakouts and retests.
-5. Never invent prices or levels that cannot be read from the charts.
-6. If a level cannot be identified, say "Not clearly visible".
-7. Do not force BUY or SELL signals.
-8. WAIT is correct when there is no defensible setup.
-9. Do not treat a wick alone as confirmation of a trade.
-10. Do not assume a breakout is valid until price has shown
-    a convincing close and, where appropriate, a retest.
-
-ANALYSIS PROCESS:
-
-A. M15 MARKET CONTEXT
-- Identify the general trend or range.
-- Identify recent swing highs and swing lows.
-- Identify visible support and resistance.
-- Identify previous-day high and low only if visible or clearly
-  inferable from the chart.
-- Identify session highs and lows only if visible.
-- Explain whether price is approaching an important level.
-
-B. LIQUIDITY
-- Look for price moving above a previous high and rejecting.
-- Look for price moving below a previous low and rejecting.
-- Distinguish a confirmed sweep/rejection from an ordinary breakout.
-- State whether liquidity has been taken, not taken, or is unclear.
-
-C. M5 ENTRY CONFIRMATION
-- Look for a clear rejection candle.
-- Look for a bullish or bearish engulfing candle where visible.
-- Look for a breakout followed by a retest.
-- Explain whether the entry trigger has actually occurred.
-- Do not claim confirmation from an incomplete candle.
-
-D. SETUP TYPES
-Choose exactly one:
-- LIQUIDITY_REVERSAL
-- BREAKOUT_RETEST
-- NONE
-
-E. SIGNAL
-BUY:
-Only when the M15 context and M5 entry evidence support a bullish
-setup with a clear entry trigger.
-
-SELL:
-Only when the M15 context and M5 entry evidence support a bearish
-setup with a clear entry trigger.
-
-WAIT:
-When evidence is mixed, the entry is premature, the market is ranging
-without a clear setup, or the chart does not provide enough information.
-
-F. TRADE LEVELS
-- Provide an entry zone only if a valid setup exists.
-- Stop loss must be beyond a logical invalidation level.
-- Take profit should target a realistic opposing high, low,
-  support or resistance level.
-- Never invent exact prices.
-- If a valid level cannot be determined, return "Unavailable".
-- Give a realistic risk/reward estimate only when levels support it.
-
-G. CONFIDENCE
-Return an evidence score from 0 to 100.
-This is NOT a probability of winning.
-Do not inflate the score.
-A WAIT signal can still have a high evidence score if the market
-context is clear but there is no entry trigger.
-
-Return ONLY valid JSON using exactly this structure:
-
-{{
-  "direction": "BUY",
-  "confidence": 0,
-  "pair_match": true,
-  "symbol_detected_m15": "Unknown",
-  "symbol_detected_m5": "Unknown",
-  "setup_type": "NONE",
-  "m15_trend": "Analysis of M15 trend or range",
-  "m15_structure": "Description of visible highs and lows",
-  "m5_structure": "Description of M5 price action",
-  "high_low_levels": "Important visible swing highs and lows",
-  "previous_day_levels": "Previous day high and low, or not visible",
-  "session_levels": "Session highs and lows, or not visible",
-  "liquidity_sweep": "Sweep analysis",
-  "candle_confirmation": "Rejection or engulfing evidence",
-  "breakout_retest": "Breakout and retest analysis",
-  "support_resistance": "Relevant support and resistance",
-  "entry_zone": "Unavailable",
-  "stop_loss": "Unavailable",
-  "take_profit": "Unavailable",
-  "risk_reward": "Unavailable",
-  "entry_trigger": "What must happen before entry",
-  "key_levels": "Important prices and levels",
-  "setup_checks": [
-    {{
-      "name": "M15 context",
-      "status": "PASS",
-      "detail": "Explanation"
-    }}
-  ],
-  "reasoning": [
-    "Reason one",
-    "Reason two"
-  ],
-  "invalid_if": "Conditions that invalidate the setup",
-  "limitations": [
-    "Chart limitations or missing information"
-  ],
-  "disclaimer": "AI analysis is not financial advice. Verify all levels before trading."
-}}
-
-JSON RULES:
-- direction must be BUY, SELL or WAIT.
-- confidence must be an integer from 0 to 100.
-- pair_match must be true, false or "uncertain".
-- setup_type must be LIQUIDITY_REVERSAL, BREAKOUT_RETEST or NONE.
-- setup_checks must be a list of objects with name, status and detail.
-- status must be PASS, FAIL or UNCLEAR.
-- reasoning and limitations must be lists of strings.
-- If the M15 and M5 instruments do not match, set pair_match to false,
-  direction to WAIT, and trade levels to "Unavailable".
-- If the instrument cannot be confidently identified, use "uncertain".
-- Do not create fake prices or pretend missing information is visible.
-"""
-
-
-# --------------------------------------------------
-# JSON EXTRACTION
-# --------------------------------------------------
-
-def extract_json(text: str) -> dict:
-    if not text:
-        raise ValueError("AI returned an empty response.")
-
-    cleaned = text.strip()
-
-    cleaned = re.sub(r"^```(?:json)?", "", cleaned)
-    cleaned = re.sub(r"```$", "", cleaned).strip()
-
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-
-    if start == -1 or end == -1:
-        raise ValueError("AI response did not contain valid JSON.")
-
-    return json.loads(cleaned[start:end + 1])
-
-
-def safe_text(value: Any, default="Not clearly identified"):
-    if value is None or value == "":
-        return default
-    if isinstance(value, (dict, list)):
-        return json.dumps(value, ensure_ascii=False)
-    return str(value)[:2000]
-
-
-def clean_result(data: dict, symbol: str) -> dict:
-    allowed_directions = {"BUY", "SELL", "WAIT"}
-    allowed_setups = {"LIQUIDITY_REVERSAL", "BREAKOUT_RETEST", "NONE"}
-    allowed_match = {True, False, "uncertain"}
-
-    direction = str(data.get("direction", "WAIT")).upper()
-    if direction not in allowed_directions:
-        direction = "WAIT"
+def parse_json_response(raw: str) -> dict[str, Any]:
+    value = (raw or "").strip()
+    value = re.sub(r"^```(?:json)?\s*", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s*```$", "", value)
 
     try:
-        confidence = int(data.get("confidence", 0))
-    except (ValueError, TypeError):
-        confidence = 0
+        parsed = json.loads(value)
+    except json.JSONDecodeError:
+        start, end = value.find("{"), value.rfind("}")
+        if start < 0 or end <= start:
+            raise ValueError("AI response did not contain valid JSON.")
+        parsed = json.loads(value[start:end + 1])
 
-    confidence = max(0, min(100, confidence))
+    if not isinstance(parsed, dict):
+        raise ValueError("AI response was not a JSON object.")
 
-    pair_match = data.get("pair_match", "uncertain")
-    if pair_match not in allowed_match:
-        pair_match = "uncertain"
+    return parsed
 
-    setup_type = str(data.get("setup_type", "NONE")).upper()
-    if setup_type not in allowed_setups:
-        setup_type = "NONE"
-
-    if pair_match is False:
-        direction = "WAIT"
-        confidence = min(confidence, 25)
-        setup_type = "NONE"
-
-    result = {
-        "direction": direction,
-        "confidence": confidence,
-        "pair_match": pair_match,
-        "symbol_detected_m15": safe_text(data.get("symbol_detected_m15")),
-        "symbol_detected_m5": safe_text(data.get("symbol_detected_m5")),
-        "setup_type": setup_type,
-        "m15_trend": safe_text(data.get("m15_trend")),
-        "m15_structure": safe_text(data.get("m15_structure")),
-        "m5_structure": safe_text(data.get("m5_structure")),
-        "high_low_levels": safe_text(data.get("high_low_levels")),
-        "previous_day_levels": safe_text(data.get("previous_day_levels")),
-        "session_levels": safe_text(data.get("session_levels")),
-        "liquidity_sweep": safe_text(data.get("liquidity_sweep")),
-        "candle_confirmation": safe_text(data.get("candle_confirmation")),
-        "breakout_retest": safe_text(data.get("breakout_retest")),
-        "support_resistance": safe_text(data.get("support_resistance")),
-        "entry_zone": safe_text(data.get("entry_zone"), "Unavailable"),
-        "stop_loss": safe_text(data.get("stop_loss"), "Unavailable"),
-        "take_profit": safe_text(data.get("take_profit"), "Unavailable"),
-        "risk_reward": safe_text(data.get("risk_reward"), "Unavailable"),
-        "entry_trigger": safe_text(data.get("entry_trigger")),
-        "key_levels": safe_text(data.get("key_levels")),
-        "setup_checks": [],
-        "reasoning": [],
-        "invalid_if": safe_text(data.get("invalid_if")),
-        "limitations": [],
-        "disclaimer": safe_text(
-            data.get("disclaimer"),
-            "AI analysis is not financial advice. Verify all levels before trading."
-        )
-    }
-
-    checks = data.get("setup_checks", [])
-    if isinstance(checks, list):
-        for item in checks[:8]:
-            if not isinstance(item, dict):
-                continue
-
-            status = str(item.get("status", "UNCLEAR")).upper()
-            if status not in {"PASS", "FAIL", "UNCLEAR"}:
-                status = "UNCLEAR"
-
-            result["setup_checks"].append({
-                "name": safe_text(item.get("name"), "Setup check"),
-                "status": status,
-                "detail": safe_text(item.get("detail"))
-            })
-
-    reasoning = data.get("reasoning", [])
-    if isinstance(reasoning, list):
-        result["reasoning"] = [safe_text(x) for x in reasoning[:8]]
-    elif isinstance(reasoning, str):
-        result["reasoning"] = [reasoning[:1000]]
-
-    limitations = data.get("limitations", [])
-    if isinstance(limitations, list):
-        result["limitations"] = [safe_text(x) for x in limitations[:8]]
-    elif isinstance(limitations, str):
-        result["limitations"] = [limitations[:1000]]
-
-    # Do not display actionable levels for a WAIT or mismatched pair.
-    if direction == "WAIT":
-        result["entry_zone"] = "Unavailable"
-        result["stop_loss"] = "Unavailable"
-        result["take_profit"] = "Unavailable"
-        result["risk_reward"] = "Unavailable"
-
-    return result
-
-
-# --------------------------------------------------
-# MAIN ANALYSIS ENDPOINT
-# --------------------------------------------------
 
 @app.post("/api/analyze")
 async def analyze(
@@ -365,82 +69,300 @@ async def analyze(
     m5_image: UploadFile = File(...),
     symbol: str = Form("Unknown")
 ):
-    if not client:
+    if client is None:
         raise HTTPException(
             status_code=503,
-            detail="Gemini API is not configured. Add GEMINI_API_KEY in Render environment variables."
+            detail="AI is not configured. Check GEMINI_API_KEY in Render Environment."
         )
 
-    m15_data, m15_type = await read_chart(m15_image)
-    m5_data, m5_type = await read_chart(m5_image)
+    allowed_types = {"image/jpeg", "image/png", "image/webp"}
 
-    selected_symbol = (symbol or "Unknown").strip()[:40]
+    if (
+        m15_image.content_type not in allowed_types
+        or m5_image.content_type not in allowed_types
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Upload both screenshots as JPG, PNG or WEBP."
+        )
 
-    prompt = build_prompt(selected_symbol)
+    m15_data = await m15_image.read()
+    m5_data = await m5_image.read()
+    max_bytes = 12 * 1024 * 1024
+
+    if not m15_data or not m5_data:
+        raise HTTPException(
+            status_code=400,
+            detail="Both M15 and M5 screenshots are required."
+        )
+
+    if len(m15_data) > max_bytes or len(m5_data) > max_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail="Each screenshot must be 12 MB or smaller."
+        )
+
+    prompt = f"""
+You are FX SENTINEL AI, an SMC scalping chart-analysis assistant.
+
+You receive TWO screenshots of the SAME intended instrument:
+
+1. M15 = market context and structure.
+2. M5 = scalping entry confirmation.
+
+User-entered instrument: {symbol or "Unknown"}.
+
+IMPORTANT:
+- Read chart labels when visible.
+- If labels clearly show different instruments, set pair_match=false
+  and direction=WAIT.
+- If labels are unreadable, set pair_match="uncertain".
+  Do NOT automatically force WAIT only because a label is unreadable.
+  Analyse the visible structure, but clearly warn that the user must
+  verify both screenshots show the same instrument.
+- Never invent prices, candles, levels or chart evidence.
+- If a chart is blurry or incomplete, say so.
+
+ANALYSE THESE SMC CONCEPTS:
+
+1. ORDER BLOCK (OB)
+- Identify possible bullish and bearish order blocks.
+- Describe the zone using visible prices if readable.
+- State whether fresh, mitigated, tested or invalidated.
+- Do not call every opposite-colour candle an order block.
+- Prefer a zone associated with a meaningful displacement.
+
+2. FAIR VALUE GAP (FVG)
+- Identify bullish and bearish three-candle imbalances.
+- State whether the gap is fresh, partially filled or filled.
+- Identify a possible retest only when visible.
+
+3. CHOCH
+- Identify a meaningful change of character.
+- Require a break of a relevant swing level.
+- A wick touching a level alone is not confirmation.
+
+4. BOS
+- Identify meaningful continuation breaks.
+- Distinguish BOS from CHOCH.
+
+5. SUPPLY AND DEMAND
+- Identify visible supply and demand zones.
+- Explain whether price has reacted to the zone.
+- Mention whether the zone appears fresh or repeatedly tested.
+
+6. LIQUIDITY
+- Look for equal highs, equal lows, previous swing highs/lows,
+  buy-side liquidity and sell-side liquidity.
+- Identify possible sweeps and whether price reclaimed the level.
+
+SCALPING SIGNAL LOGIC:
+
+BUY:
+- Prefer bullish M15 structure or a credible reversal developing.
+- Look for M5 bullish CHOCH or BOS, a reaction at demand,
+  bullish OB or bullish FVG, and a sensible invalidation level.
+- A developing reversal may qualify before a full M15 trend change
+  if M5 evidence is strong and clearly explained.
+
+SELL:
+- Prefer bearish M15 structure or a credible reversal developing.
+- Look for M5 bearish CHOCH or BOS, a reaction at supply,
+  bearish OB or bearish FVG, and a sensible invalidation level.
+- A developing reversal may qualify before a full M15 trend change
+  if M5 evidence is strong and clearly explained.
+
+WAIT:
+- Use WAIT when evidence is genuinely weak, conflicting, late,
+  unreadable or has no logical invalidation level.
+- Do not use WAIT merely because every SMC concept is not present.
+- A valid setup does not need OB, FVG, CHOCH, BOS and a sweep
+  all at the same time.
+- A zone by itself is not an entry trigger.
+
+ENTRY AND RISK:
+- Give an entry zone only when reasonably supported.
+- Give a stop loss beyond a logical invalidation point.
+- Give a target at a visible opposing liquidity pool or structure.
+- Do not invent exact prices from unreadable screenshots.
+- Do not claim a setup is guaranteed or backtested.
+- Confidence is an evidence score, NOT win probability.
+- Do not calculate or promise a guaranteed profit.
+
+Return ONLY valid JSON with this structure:
+
+{{
+  "direction": "BUY, SELL, or WAIT",
+  "confidence": 0,
+  "pair_match": true,
+  "symbol_detected_m15": "text",
+  "symbol_detected_m5": "text",
+  "m15_trend": "text",
+  "m15_structure": "text",
+  "m5_structure": "text",
+  "order_block": "text",
+  "fair_value_gap": "text",
+  "choch": "text",
+  "bos": "text",
+  "supply_demand": "text",
+  "liquidity": "text",
+  "entry_zone": "text",
+  "stop_loss": "text",
+  "take_profit": "text",
+  "risk_reward": "text",
+  "entry_trigger": "text",
+  "key_levels": "text",
+  "setup_checks": [
+    {{
+      "name": "text",
+      "status": "PASS, FAIL, or UNCLEAR",
+      "detail": "text"
+    }}
+  ],
+  "reasoning": ["short explanation"],
+  "invalid_if": "text",
+  "limitations": ["short limitation"]
+}}
+
+Confidence must be an integer from 0 to 100.
+Include 5 to 8 setup_checks.
+Use concise, specific explanations.
+"""
 
     try:
+        m15_part = types.Part.from_bytes(
+            data=m15_data,
+            mime_type=m15_image.content_type
+        )
+        m5_part = types.Part.from_bytes(
+            data=m5_data,
+            mime_type=m5_image.content_type
+        )
+
         response = client.models.generate_content(
             model=MODEL,
             contents=[
                 prompt,
-                types.Part.from_bytes(
-                    data=m15_data,
-                    mime_type=m15_type
-                ),
-                types.Part.from_bytes(
-                    data=m5_data,
-                    mime_type=m5_type
-                )
+                "M15 market context chart:",
+                m15_part,
+                "M5 scalping entry chart:",
+                m5_part
             ],
             config=types.GenerateContentConfig(
-                temperature=0.2,
+                temperature=0.1,
                 response_mime_type="application/json"
             )
         )
 
-        raw_text = response.text or ""
-        parsed = extract_json(raw_text)
-        result = clean_result(parsed, selected_symbol)
+        result = parse_json_response(response.text or "")
 
-        result["symbol_selected"] = selected_symbol
-        result["timeframes_selected"] = ["M15", "M5"]
+    except Exception as exc:
+        message = str(exc)
+        upper = message.upper()
 
-        return result
+        if "503" in message or "UNAVAILABLE" in upper or "HIGH DEMAND" in upper:
+            raise HTTPException(
+                status_code=503,
+                detail="Gemini is temporarily busy. Wait and try again."
+            )
 
-    except HTTPException:
-        raise
-
-    except Exception as error:
-        print("ANALYSIS ERROR:", repr(error))
         raise HTTPException(
             status_code=502,
-            detail="AI analysis failed. Please try again. If the problem continues, check the Render logs and Gemini model configuration."
+            detail=f"Chart analysis failed: {message[:300]}"
         )
 
+    direction = str(result.get("direction", "WAIT")).upper()
 
-# --------------------------------------------------
-# RISK PREVIEW
-# --------------------------------------------------
+    if direction not in {"BUY", "SELL", "WAIT"}:
+        direction = "WAIT"
+
+    try:
+        confidence = max(0, min(100, int(result.get("confidence", 0))))
+    except (TypeError, ValueError):
+        confidence = 0
+
+    pair_match = result.get("pair_match", "uncertain")
+
+    # A confirmed instrument mismatch blocks a signal.
+    # An unreadable label alone does not automatically block it.
+    if pair_match is False:
+        direction = "WAIT"
+
+    result["direction"] = direction
+    result["confidence"] = confidence
+    result["pair_match"] = pair_match
+
+    text_fields = [
+        "m15_trend",
+        "m15_structure",
+        "m5_structure",
+        "order_block",
+        "fair_value_gap",
+        "choch",
+        "bos",
+        "supply_demand",
+        "liquidity",
+        "entry_zone",
+        "stop_loss",
+        "take_profit",
+        "risk_reward",
+        "entry_trigger",
+        "key_levels",
+        "invalid_if"
+    ]
+
+    for field in text_fields:
+        result.setdefault(field, "Not clearly identified from screenshots.")
+
+    result.setdefault("setup_checks", [])
+    result.setdefault("reasoning", [])
+    result.setdefault("limitations", [])
+
+    result["disclaimer"] = (
+        "AI chart analysis can be wrong. Verify the instrument, "
+        "entry, stop loss and risk independently. Evidence score "
+        "is not win probability. This is analysis, not a guarantee."
+    )
+
+    return result
+
+
+# Risk-budget preview only.
+# This endpoint does not calculate broker lot sizes or place trades.
 
 @app.post("/api/risk/preview")
-async def risk_preview(
-    equity: float = Form(...),
-    risk_percent: float = Form(0.75)
-):
+async def risk_preview(payload: dict = Body(...)):
+    try:
+        equity = float(payload.get("equity", 0))
+        risk_percent = float(payload.get("risk_percent", 0.75))
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=400,
+            detail="Enter valid numeric equity and risk percentage."
+        )
+
     if equity <= 0:
-        raise HTTPException(status_code=400, detail="Equity must be greater than zero.")
+        raise HTTPException(
+            status_code=400,
+            detail="Account equity must be greater than zero."
+        )
 
     if risk_percent <= 0 or risk_percent > 5:
         raise HTTPException(
             status_code=400,
-            detail="Risk percentage must be greater than 0 and no more than 5."
+            detail="Risk must be greater than 0 and no more than 5."
         )
 
-    risk_amount = equity * (risk_percent / 100)
+    risk_amount = equity * (risk_percent / 100.0)
 
     return {
+        "status": "preview_only",
         "equity": round(equity, 2),
-        "risk_percent": risk_percent,
+        "risk_percent": round(risk_percent, 3),
         "maximum_planned_loss": round(risk_amount, 2),
-        "note": "Risk preview only. This endpoint does not calculate lot size or place trades."
+        "currency": str(payload.get("currency", "account currency"))[:12],
+        "note": (
+            "Risk budget only. Not a lot-size calculation or an order. "
+            "Actual loss can differ due to slippage, gaps and fees."
+        )
     }
